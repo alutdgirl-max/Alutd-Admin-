@@ -2,6 +2,7 @@ import * as z from 'zod';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { useBoolean } from 'minimal-shared/hooks';
+import { safeReturnUrl } from 'minimal-shared/utils';
 import { zodResolver } from '@hookform/resolvers/zod';
 
 import Box from '@mui/material/Box';
@@ -12,13 +13,16 @@ import IconButton from '@mui/material/IconButton';
 import InputAdornment from '@mui/material/InputAdornment';
 
 import { paths } from 'src/routes/paths';
-import { useRouter } from 'src/routes/hooks';
+import { useSearchParams } from 'src/routes/hooks';
 import { RouterLink } from 'src/routes/components';
 
+import { CONFIG } from 'src/global-config';
 import { useSignInMutation } from 'src/redux/api/auth-api';
 
 import { Iconify } from 'src/components/iconify';
 import { Form, Field, schemaUtils } from 'src/components/hook-form';
+
+import { setAdminAccessToken } from 'src/auth/context/jwt/token';
 
 import { getErrorMessage } from '../../utils';
 import { FormHead } from '../../components/form-head';
@@ -36,7 +40,7 @@ export const SignInSchema = z.object({
 // ----------------------------------------------------------------------
 
 export function JwtSignInView() {
-  const router = useRouter();
+  const searchParams = useSearchParams();
 
   const showPassword = useBoolean();
 
@@ -61,8 +65,22 @@ export function JwtSignInView() {
 
   const onSubmit = handleSubmit(async (data) => {
     try {
-      await signIn({ email: data.email, password: data.password }).unwrap();
-      router.refresh();
+      setErrorMessage(null);
+
+      const result = await signIn({ email: data.email, password: data.password }).unwrap();
+      const accessToken = result?.accessToken;
+
+      if (!accessToken) {
+        setErrorMessage('Login succeeded but accessToken was missing from the API response.');
+        return;
+      }
+
+      // After login: save token (also done in auth-api). Later /me and admin APIs send:
+      // Authorization: Bearer <accessToken>
+      setAdminAccessToken(accessToken);
+
+      const returnTo = safeReturnUrl(searchParams.get('returnTo'), CONFIG.auth.redirectPath);
+      window.location.assign(returnTo);
     } catch (error) {
       console.error(error);
       const feedbackMessage = getErrorMessage(error);
@@ -125,11 +143,7 @@ export function JwtSignInView() {
     <>
       <FormHead
         title="Sign in to your account"
-        description={
-          <>
-            Use your admin credentials to access the ALUTD dashboard.
-          </>
-        }
+        description={<>Use your admin credentials to access the ALUTD dashboard.</>}
         sx={{ textAlign: { xs: 'center', md: 'left' } }}
       />
 

@@ -51,7 +51,20 @@ export const ordersApi = baseApi.injectEndpoints({
       transformResponse: (response) => response?.data?.stats ?? response?.data ?? null,
       providesTags: ['Order'],
     }),
+    updateOrderStatus: builder.mutation({
+      query: ({ id, ...body }) => ({
+        url: ENDPOINTS.admin.orders.updateStatus(id),
+        method: 'PATCH',
+        body,
+      }),
+      invalidatesTags: (result, error, { id }) => ['Order', { type: 'Order', id }],
+    }),
   }),
 });
 
-export const { useListOrdersQuery, useGetOrderQuery, useGetOrderStatsQuery } = ordersApi;
+export const {
+  useListOrdersQuery,
+  useGetOrderQuery,
+  useGetOrderStatsQuery,
+  useUpdateOrderStatusMutation,
+} = ordersApi;

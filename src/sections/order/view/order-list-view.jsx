@@ -19,7 +19,7 @@ import { paths } from 'src/routes/paths';
 import { fIsAfter } from 'src/utils/format-time';
 
 import { DashboardContent } from 'src/layouts/dashboard';
-import { useListOrdersQuery, useGetOrderStatsQuery } from 'src/redux/api/orders-api';
+import { useListOrdersQuery } from 'src/redux/api/orders-api';
 
 import { Label } from 'src/components/label';
 import { Scrollbar } from 'src/components/scrollbar';
@@ -42,6 +42,7 @@ const STATUS_OPTIONS = [
   { value: 'all', label: 'All' },
   { value: 'pendingPayment', label: 'Pending payment' },
   { value: 'confirmed', label: 'Confirmed' },
+  { value: 'dispatchInProgress', label: 'Dispatch in progress' },
   { value: 'cancelled', label: 'Cancelled' },
   { value: 'fulfilled', label: 'Fulfilled' },
   { value: 'refunded', label: 'Refunded' },
@@ -60,7 +61,6 @@ const TABLE_HEAD = [
   { id: 'createdAt', label: 'Date', width: 140 },
   { id: 'totalQuantity', label: 'Items', width: 100, align: 'center' },
   { id: 'payableAmount', label: 'Amount', width: 140 },
-  { id: 'status', label: 'Status', width: 120 },
   { id: '', width: 88 },
 ];
 
@@ -89,8 +89,6 @@ export function OrderListView() {
       ? dayjs(currentFilters.endDate).endOf('day').toISOString()
       : undefined;
 
-  const { data: stats } = useGetOrderStatsQuery();
-
   const { data, isLoading, isFetching } = useListOrdersQuery({
     sort: `${table.order === 'desc' ? '-' : ''}${mapOrderByField(table.orderBy)}`,
     pageNumber: table.page + 1,
@@ -111,10 +109,8 @@ export function OrderListView() {
     totalPages: 0,
   };
 
-  const byStatus = stats?.byStatus ?? {};
-  const totalOrders =
-    stats?.total ??
-    Object.values(byStatus).reduce((sum, count) => sum + Number(count || 0), 0);
+  const statusCounts = data?.statusCounts ?? {};
+  const totalOrders = statusCounts.total ?? pagination.totalCount ?? 0;
 
   const canReset =
     !!currentFilters.name ||
@@ -166,7 +162,7 @@ export function OrderListView() {
         >
           {STATUS_OPTIONS.map((tab) => {
             const isActive = tab.value === currentFilters.status;
-            const count = tab.value === 'all' ? totalOrders : (byStatus[tab.value] ?? 0);
+            const count = tab.value === 'all' ? totalOrders : (statusCounts[tab.value] ?? 0);
 
             return (
               <Tab
@@ -246,7 +242,6 @@ export function OrderListView() {
                     selected={false}
                     showCheckbox={false}
                     onSelectRow={() => {}}
-                    onDeleteRow={() => {}}
                     detailsHref={paths.dashboard.order.details(row.id)}
                   />
                 ))}
@@ -259,11 +254,9 @@ export function OrderListView() {
 
         <TablePaginationCustom
           page={table.page}
-          dense={table.dense}
           count={pagination.totalCount}
           rowsPerPage={table.rowsPerPage}
           onPageChange={table.onChangePage}
-          onChangeDense={table.onChangeDense}
           onRowsPerPageChange={table.onChangeRowsPerPage}
         />
       </Card>
@@ -290,8 +283,12 @@ function mapOrderByField(orderBy) {
 }
 
 function getOrderStatusColor(status) {
-  if (status === 'fulfilled' || status === 'confirmed') {
-    return status === 'fulfilled' ? 'success' : 'info';
+  if (status === 'fulfilled') {
+    return 'success';
+  }
+
+  if (status === 'confirmed' || status === 'dispatchInProgress') {
+    return 'info';
   }
 
   if (status === 'pendingPayment') {

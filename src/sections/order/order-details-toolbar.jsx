@@ -19,6 +19,7 @@ export function OrderDetailsToolbar({
   backHref,
   createdAt,
   orderNumber,
+  onPrint,
 }) {
   return (
     <Box
@@ -66,6 +67,7 @@ export function OrderDetailsToolbar({
           color="inherit"
           variant="outlined"
           startIcon={<Iconify icon="solar:printer-minimalistic-bold" />}
+          onClick={onPrint}
         >
           Print
         </Button>
@@ -81,7 +83,7 @@ function getStatusColor(status) {
     return 'success';
   }
 
-  if (['pending', 'processing', 'pendingpayment'].includes(value)) {
+  if (['dispatchinprogress', 'pending', 'processing', 'pendingpayment'].includes(value)) {
     return 'warning';
   }
 

@@ -69,7 +69,7 @@ function mapAttributeRow(attribute) {
 // ----------------------------------------------------------------------
 
 export function SubcategoryAssignAttributesDialog({ open, onClose, subcategory = null }) {
-  const table = useTable({ defaultRowsPerPage: 5, defaultOrderBy: 'name' });
+  const table = useTable({ defaultRowsPerPage: 25, defaultOrderBy: 'name' });
   const filters = useSetState({ name: '', role: [], status: 'active' });
   const { state: currentFilters } = filters;
 
@@ -340,7 +340,6 @@ export function SubcategoryAssignAttributesDialog({ open, onClose, subcategory =
 
           <TablePaginationCustom
             page={table.page}
-            dense={table.dense}
             count={pagination.totalCount}
             rowsPerPage={table.rowsPerPage}
             onPageChange={table.onChangePage}

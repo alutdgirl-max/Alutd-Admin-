@@ -2,32 +2,35 @@ import axios from 'axios';
 
 import { CONFIG } from 'src/global-config';
 
+import { getAdminAccessToken } from 'src/auth/context/jwt/token';
+import { handleUnauthorizedRedirect } from 'src/auth/context/jwt/handle-unauthorized';
+
 // ----------------------------------------------------------------------
 
 const axiosInstance = axios.create({
   baseURL: CONFIG.serverUrl,
-  withCredentials: true,
   headers: {
     'Content-Type': 'application/json',
   },
 });
 
-/**
- * Optional: Add token (if using auth)
- *
- axiosInstance.interceptors.request.use((config) => {
-  const token = localStorage.getItem('accessToken');
+axiosInstance.interceptors.request.use((config) => {
+  const token = getAdminAccessToken();
+
   if (token) {
     config.headers.Authorization = `Bearer ${token}`;
   }
+
   return config;
 });
-*
-*/
 
 axiosInstance.interceptors.response.use(
   (response) => response,
   (error) => {
+    if (error?.response?.status === 401) {
+      handleUnauthorizedRedirect();
+    }
+
     const message = error?.response?.data?.message || error?.message || 'Something went wrong!';
     const normalizedError = new Error(message);
 
@@ -54,4 +57,3 @@ export const fetcher = async (args) => {
     throw error;
   }
 };
-

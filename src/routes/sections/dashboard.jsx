@@ -26,6 +26,9 @@ const ProductEditPage = lazy(() => import('src/pages/dashboard/product/edit'));
 // Order
 const OrderListPage = lazy(() => import('src/pages/dashboard/order/list'));
 const OrderDetailsPage = lazy(() => import('src/pages/dashboard/order/details'));
+// Payout
+const PayoutDashboardPage = lazy(() => import('src/pages/dashboard/payout'));
+const SellerPayoutsPage = lazy(() => import('src/pages/dashboard/payout/sellers'));
 // User
 const UserListPage = lazy(() => import('src/pages/dashboard/user/list'));
 const UserCreatePage = lazy(() => import('src/pages/dashboard/user/new'));
@@ -206,6 +209,13 @@ export const dashboardRoutes = [
           { index: true, element: <OrderListPage /> },
           { path: 'list', element: <OrderListPage /> },
           { path: ':id', element: <OrderDetailsPage /> },
+        ],
+      },
+      {
+        path: 'payout',
+        children: [
+          { index: true, element: <PayoutDashboardPage /> },
+          { path: 'sellers', element: <SellerPayoutsPage /> },
         ],
       },
       { path: 'permission', element: <PermissionDeniedPage /> },

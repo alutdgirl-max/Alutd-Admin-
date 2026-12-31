@@ -11,6 +11,7 @@ import Table from '@mui/material/Table';
 import TableBody from '@mui/material/TableBody';
 
 import { paths } from 'src/routes/paths';
+import { useSearchParams } from 'src/routes/hooks';
 
 import { DashboardContent } from 'src/layouts/dashboard';
 import {
@@ -34,6 +35,7 @@ const STATUS_OPTIONS = [
   { value: 'draft', label: 'Draft' },
   { value: 'submitted', label: 'Submitted' },
   { value: 'published', label: 'Published' },
+  { value: 'rejected', label: 'Rejected' },
   { value: 'sold', label: 'Sold' },
   { value: 'archived', label: 'Archived' },
 ];
@@ -59,7 +61,12 @@ const TABLE_HEAD = [
 export function ProductListView() {
   const table = useTable({ defaultOrderBy: 'createdAt', defaultOrder: 'desc' });
 
-  const filters = useSetState({ name: '', status: 'all', visibility: 'all' });
+  const searchParams = useSearchParams();
+  const requestedStatus = searchParams.get('status');
+  const initialStatus = STATUS_OPTIONS.some((option) => option.value === requestedStatus)
+    ? requestedStatus
+    : 'all';
+  const filters = useSetState({ name: '', status: initialStatus, visibility: 'all' });
   const { state: currentFilters, setState: updateFilters, resetState: resetFilters } = filters;
 
   const { data: stats } = useGetProductStatsQuery();
@@ -240,11 +247,9 @@ export function ProductListView() {
 
         <TablePaginationCustom
           page={table.page}
-          dense={table.dense}
           count={pagination.totalCount}
           rowsPerPage={table.rowsPerPage}
           onPageChange={table.onChangePage}
-          onChangeDense={table.onChangeDense}
           onRowsPerPageChange={table.onChangeRowsPerPage}
         />
       </Card>
@@ -268,6 +273,14 @@ function mapOrderByField(orderBy) {
   }
 }
 
+function resolveMediaUrl(media) {
+  if (!media) return '';
+  if (String(media.mediaType ?? '').toLowerCase() === 'video') {
+    return media.thumbnailUrl || media.imageUrl || media.url || '';
+  }
+  return media.imageUrl || media.url || media.thumbnailUrl || '';
+}
+
 function mapProductRow(product) {
   const seller = product.seller ?? product.sellerProfile ?? product.user ?? {};
   const title =
@@ -281,11 +294,10 @@ function mapProductRow(product) {
     isVisible: Boolean(product.isVisible),
     createdAt: product.createdAt,
     coverUrl:
-      product.coverMedia?.imageUrl ??
-      product.coverUrl ??
-      product.thumbnailUrl ??
-      product.images?.[0]?.imageUrl ??
-      product.images?.[0]?.url ??
+      resolveMediaUrl(product.coverMedia) ||
+      product.coverUrl ||
+      product.thumbnailUrl ||
+      resolveMediaUrl(product.images?.[0]) ||
       '',
     category: product.category?.name ?? product.categoryName ?? '',
     sellerName: seller.fullName ?? seller.displayName ?? seller.name ?? seller.storeName ?? '—',
@@ -298,11 +310,11 @@ function getProductStatusColor(status) {
     return 'success';
   }
 
-  if (status === 'submitted' || status === 'draft') {
+  if (status === 'submitted' || status === 'draft' || status === 'underReview') {
     return 'warning';
   }
 
-  if (status === 'archived') {
+  if (status === 'archived' || status === 'rejected') {
     return 'error';
   }
 

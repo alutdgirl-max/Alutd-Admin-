@@ -9,20 +9,35 @@ import Typography from '@mui/material/Typography';
 import { paths } from 'src/routes/paths';
 
 import { fDateTime } from 'src/utils/format-time';
+import { fCurrency } from 'src/utils/format-number';
 
 import { DashboardContent } from 'src/layouts/dashboard';
 
 import { Label } from 'src/components/label';
+import { toast } from 'src/components/snackbar';
 
+import { getErrorMessage } from 'src/auth/utils/error-message';
+
+import { printOrderDetails } from '../print-order';
 import { OrderDetailsItems } from '../order-details-items';
-import { OrderDetailsToolbar } from '../order-details-toolbar';
+import { OrderDetailsSeller } from '../order-details-seller';
 import { OrderDetailsHistory } from '../order-details-history';
 import { OrderDetailsPayment } from '../order-details-payment';
+import { OrderDetailsToolbar } from '../order-details-toolbar';
 import { OrderDetailsCustomer } from '../order-details-customer';
 
 // ----------------------------------------------------------------------
 
 export function OrderDetailsView({ order }) {
+  const handlePrint = () => {
+    try {
+      printOrderDetails(order);
+    } catch (error) {
+      console.error(error);
+      toast.error(getErrorMessage(error) || 'Failed to print order.');
+    }
+  };
+
   return (
     <DashboardContent>
       <OrderDetailsToolbar
@@ -31,6 +46,7 @@ export function OrderDetailsView({ order }) {
         createdAt={order?.createdAt}
         orderNumber={order?.orderNumber}
         backHref={paths.dashboard.order.root}
+        onPrint={handlePrint}
       />
 
       <Grid container spacing={3}>
@@ -42,8 +58,10 @@ export function OrderDetailsView({ order }) {
               items={order?.items}
               taxes={order?.taxes}
               shipping={order?.shipping}
+              shippingPayer={order?.shippingPayer}
               discount={order?.discount}
               couponDiscount={order?.couponDiscount}
+              itemDiscount={order?.itemDiscount}
               subtotal={order?.subtotal}
               payableAmount={order?.payableAmount}
               currency={order?.currency}
@@ -58,19 +76,35 @@ export function OrderDetailsView({ order }) {
 
         <Grid size={{ xs: 12, md: 4 }}>
           <Card>
-            <OrderDetailsCustomer customer={order?.customer} />
+            <OrderDetailsCustomer customer={order?.buyer || order?.customer} />
+            <OrderDetailsSeller sellers={order?.sellers} />
 
             <Divider sx={{ borderStyle: 'dashed' }} />
             <OrderDetailsPayment payment={order?.payment} paymentStatus={order?.paymentStatus} />
 
-            {(order?.cancelledAt || order?.cancellationReason || order?.appliedCouponCode) && (
+            {(order?.cancelledAt ||
+              order?.cancellationReason ||
+              order?.appliedCoupons?.length ||
+              order?.appliedCouponCode) && (
               <>
                 <Divider sx={{ borderStyle: 'dashed' }} />
                 <CardHeader title="Other details" />
                 <Stack spacing={1.5} sx={{ p: 3, pt: 0, typography: 'body2' }}>
-                  {order?.appliedCouponCode ? (
-                    <DetailRow label="Coupon" value={order.appliedCouponCode} />
-                  ) : null}
+                  {order?.appliedCoupons?.length
+                    ? order.appliedCoupons.map((coupon) => (
+                        <DetailRow
+                          key={coupon.id || coupon.code}
+                          label="Coupon"
+                          value={`${coupon.code || '—'}${
+                            coupon.couponDiscount
+                              ? ` · - ${fCurrency(coupon.couponDiscount)}`
+                              : ''
+                          }`}
+                        />
+                      ))
+                    : order?.appliedCouponCode
+                      ? <DetailRow label="Coupon" value={order.appliedCouponCode} />
+                      : null}
                   {order?.cancelledAt ? (
                     <DetailRow label="Cancelled at" value={fDateTime(order.cancelledAt)} />
                   ) : null}

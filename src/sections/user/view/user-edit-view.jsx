@@ -17,12 +17,16 @@ export function UserEditView({ user: currentUser }) {
         links={[
           { name: 'Dashboard', href: paths.dashboard.root },
           { name: 'User', href: paths.dashboard.user.root },
-          { name: currentUser?.name },
+          { name: currentUser?.fullName ?? currentUser?.name ?? 'Edit' },
         ]}
         sx={{ mb: { xs: 3, md: 5 } }}
       />
 
-      <UserCreateEditForm currentUser={currentUser} />
+      {currentUser ? (
+        <UserCreateEditForm currentUser={currentUser} />
+      ) : (
+        <div>User not found</div>
+      )}
     </DashboardContent>
   );
 }

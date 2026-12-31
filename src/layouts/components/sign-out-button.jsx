@@ -2,29 +2,28 @@ import { useCallback } from 'react';
 
 import Button from '@mui/material/Button';
 
-import { useRouter } from 'src/routes/hooks';
+import { paths } from 'src/routes/paths';
 
 import { useSignOutMutation } from 'src/redux/api/auth-api';
 
-import { toast } from 'src/components/snackbar';
+import { clearAdminAccessToken } from 'src/auth/context/jwt/token';
 
 // ----------------------------------------------------------------------
 
 export function SignOutButton({ onClose, sx, ...other }) {
-  const router = useRouter();
-
   const [signOut] = useSignOutMutation();
 
   const handleLogout = useCallback(async () => {
     try {
       await signOut().unwrap();
-      onClose?.();
-      router.refresh();
     } catch (error) {
       console.error(error);
-      toast.error('Unable to logout!');
+    } finally {
+      clearAdminAccessToken();
+      onClose?.();
+      window.location.assign(paths.auth.jwt.signIn);
     }
-  }, [signOut, onClose, router]);
+  }, [signOut, onClose]);
 
   return (
     <Button

@@ -41,13 +41,14 @@ export function ProductDetailView({ id }) {
     product?.category?.name ||
     (isLoading ? 'Loading…' : 'Untitled product');
 
-  const coverUrl = product?.coverMedia?.imageUrl ?? product?.images?.[0]?.imageUrl ?? '';
+  const coverUrl =
+    resolveMediaUrl(product?.coverMedia) || resolveMediaUrl(product?.images?.[0]) || '';
 
   const images = useMemo(() => {
     if (Array.isArray(product?.images) && product.images.length) {
       return [...product.images].sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0));
     }
-    if (product?.coverMedia?.imageUrl) {
+    if (resolveMediaUrl(product?.coverMedia)) {
       return [product.coverMedia];
     }
     return [];
@@ -168,24 +169,28 @@ export function ProductDetailView({ id }) {
               {isLoading ? (
                 <Skeleton variant="rounded" width={160} height={160} />
               ) : images.length ? (
-                images.map((image, index) => (
-                  <Box key={image.id ?? image.imageUrl ?? index} sx={{ position: 'relative' }}>
-                    <Avatar
-                      src={image.imageUrl}
-                      variant="rounded"
-                      sx={{ width: 160, height: 160 }}
-                    />
-                    {image.isCover || image.imageUrl === coverUrl ? (
-                      <Label
-                        variant="filled"
-                        color="info"
-                        sx={{ position: 'absolute', top: 8, left: 8 }}
-                      >
-                        Cover
-                      </Label>
-                    ) : null}
-                  </Box>
-                ))
+                images.map((image, index) => {
+                  const mediaSrc = resolveMediaUrl(image);
+
+                  return (
+                    <Box key={image.id ?? mediaSrc ?? index} sx={{ position: 'relative' }}>
+                      <Avatar
+                        src={mediaSrc}
+                        variant="rounded"
+                        sx={{ width: 160, height: 160 }}
+                      />
+                      {image.isCover || mediaSrc === coverUrl ? (
+                        <Label
+                          variant="filled"
+                          color="info"
+                          sx={{ position: 'absolute', top: 8, left: 8 }}
+                        >
+                          Cover
+                        </Label>
+                      ) : null}
+                    </Box>
+                  );
+                })
               ) : (
                 <Typography variant="body2" sx={{ color: 'text.secondary' }}>
                   No images.
@@ -387,6 +392,14 @@ function formatNamedValue(value) {
   }
 
   return String(name);
+}
+
+function resolveMediaUrl(media) {
+  if (!media) return '';
+  if (String(media.mediaType ?? '').toLowerCase() === 'video') {
+    return media.thumbnailUrl || media.imageUrl || media.url || '';
+  }
+  return media.imageUrl || media.url || media.thumbnailUrl || '';
 }
 
 function formatAttributeLabel(attribute) {

@@ -15,6 +15,8 @@ export function BuyersListView() {
       filterMode="status"
       showCompany={false}
       showRole={false}
+      showCreate={false}
+      linkName={false}
     />
   );
 }

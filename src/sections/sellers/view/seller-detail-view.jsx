@@ -8,13 +8,17 @@ import Stack from '@mui/material/Stack';
 import Avatar from '@mui/material/Avatar';
 import Button from '@mui/material/Button';
 import Skeleton from '@mui/material/Skeleton';
+import Accordion from '@mui/material/Accordion';
 import Typography from '@mui/material/Typography';
 import CardHeader from '@mui/material/CardHeader';
+import AccordionDetails from '@mui/material/AccordionDetails';
+import AccordionSummary from '@mui/material/AccordionSummary';
 
 import { paths } from 'src/routes/paths';
 import { RouterLink } from 'src/routes/components';
 
-import { fDateTime } from 'src/utils/format-time';
+import { fCurrency } from 'src/utils/format-number';
+import { fDate, fDateTime } from 'src/utils/format-time';
 
 import { DashboardContent } from 'src/layouts/dashboard';
 import { useGetSellerProfileQuery } from 'src/redux/api/seller-profiles-api';
@@ -109,6 +113,10 @@ export function SellerDetailView({ id }) {
   const counts = profile?.counts ?? {};
   const user = profile?.user ?? {};
   const sellerType = profile?.sellerType;
+  const membership = profile?.membership ?? null;
+  const storePlan = profile?.storePlan ?? membership?.activePlan ?? null;
+  const activePlan = membership?.activePlan ?? storePlan;
+  const scheduledPlan = membership?.scheduledPlan ?? null;
 
   return (
     <DashboardContent>
@@ -289,6 +297,12 @@ export function SellerDetailView({ id }) {
 
           <Grid size={{ xs: 12, md: 4 }}>
             <Stack spacing={3}>
+              <MembershipCard
+                membership={membership}
+                activePlan={activePlan}
+                scheduledPlan={scheduledPlan}
+              />
+
               <DetailCard title="Counts">
                 <DetailGrid columns={2}>
                   <DetailItem label="Listings" value={counts.listings} />
@@ -342,11 +356,132 @@ export function SellerDetailView({ id }) {
   );
 }
 
-function DetailCard({ title, subheader, children }) {
+function MembershipCard({ membership, activePlan, scheduledPlan }) {
+  if (!membership && !activePlan && !scheduledPlan) {
+    return (
+      <DetailCard title="Membership" contentSx={{ pt: 2 }}>
+        <Typography variant="body2" color="text.secondary">
+          No membership details.
+        </Typography>
+      </DetailCard>
+    );
+  }
+
+  return (
+    <DetailCard title="Membership" contentSx={{ pt: 2 }}>
+      <Stack spacing={2}>
+        <Stack spacing={1.5}>
+          <Label variant="soft" color="success" sx={{ alignSelf: 'flex-start' }}>
+            Active
+          </Label>
+
+          {activePlan ? (
+            <MembershipPlanDetails
+              plan={activePlan}
+              startDate={membership?.planStartDate}
+              endDate={membership?.planEndDate}
+            />
+          ) : (
+            <Typography variant="body2" color="text.secondary">
+              No active plan.
+            </Typography>
+          )}
+        </Stack>
+
+        <Accordion
+          disableGutters
+          defaultExpanded
+          elevation={0}
+          sx={{
+            bgcolor: 'transparent',
+            boxShadow: 'none',
+            '&:before': { display: 'none' },
+          }}
+        >
+          <AccordionSummary
+            expandIcon={<Iconify icon="eva:arrow-ios-downward-fill" width={18} />}
+            sx={{
+              minHeight: 'unset',
+              px: 0,
+              py: 0,
+              '& .MuiAccordionSummary-content': {
+                my: 0,
+                alignItems: 'center',
+              },
+              '& .MuiAccordionSummary-expandIconWrapper': {
+                color: 'text.secondary',
+              },
+            }}
+          >
+            <Typography variant="subtitle2">Scheduled</Typography>
+          </AccordionSummary>
+
+          <AccordionDetails sx={{ px: 0, pt: 1.5, pb: 0 }}>
+            {scheduledPlan ? (
+              <MembershipPlanDetails plan={scheduledPlan} />
+            ) : (
+              <Typography variant="body2" color="text.secondary">
+                No scheduled plan.
+              </Typography>
+            )}
+          </AccordionDetails>
+        </Accordion>
+      </Stack>
+    </DetailCard>
+  );
+}
+
+function MembershipPlanDetails({ plan, startDate, endDate }) {
+  const price =
+    plan.price != null
+      ? `${fCurrency(plan.price)}${plan.currency ? ` ${plan.currency}` : ''}`
+      : '—';
+
+  return (
+    <Stack spacing={1.5}>
+      <MembershipRow label="Plan" value={plan.planName || '—'} />
+      <MembershipRow label="Amount" value={price} />
+
+      {(startDate || endDate) && (
+        <>
+          <MembershipRow label="Start" value={startDate ? fDate(startDate) : '—'} />
+          <MembershipRow label="End" value={endDate ? fDate(endDate) : '—'} />
+        </>
+      )}
+
+      {!startDate && !endDate && plan.billingCycle ? (
+        <MembershipRow label="Billing" value={formatBillingCycle(plan.billingCycle)} />
+      ) : null}
+
+      <MembershipRow
+        label="Commission"
+        value={plan.commissionPercentage != null ? `${plan.commissionPercentage}%` : '—'}
+      />
+    </Stack>
+  );
+}
+
+function MembershipRow({ label, value }) {
+  return (
+    <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 1.5 }}>
+      <Typography
+        variant="body2"
+        sx={{ color: 'text.secondary', width: 88, flexShrink: 0 }}
+      >
+        {label}
+      </Typography>
+      <Typography variant="body2" sx={{ wordBreak: 'break-word' }}>
+        {value}
+      </Typography>
+    </Box>
+  );
+}
+
+function DetailCard({ title, subheader, children, contentSx }) {
   return (
     <Card>
       <CardHeader title={title} subheader={subheader} />
-      <Box sx={{ px: 3, pb: 3 }}>{children}</Box>
+      <Box sx={{ px: 3, pb: 3, ...contentSx }}>{children}</Box>
     </Card>
   );
 }
@@ -370,14 +505,20 @@ function DetailGrid({ children, columns = 2, sx }) {
 }
 
 function DetailItem({ label, value }) {
+  const isEmpty = value === null || value === undefined || value === '';
+
   return (
     <Stack spacing={0.5}>
       <Typography variant="caption" sx={{ color: 'text.disabled', textTransform: 'uppercase' }}>
         {label}
       </Typography>
-      <Typography variant="body2" sx={{ wordBreak: 'break-word' }}>
-        {value !== null && value !== undefined && value !== '' ? value : '—'}
-      </Typography>
+      {typeof value === 'string' || typeof value === 'number' || isEmpty ? (
+        <Typography variant="body2" sx={{ wordBreak: 'break-word' }}>
+          {isEmpty ? '—' : value}
+        </Typography>
+      ) : (
+        value
+      )}
     </Stack>
   );
 }
@@ -588,4 +729,15 @@ function getStatusColor(status) {
   }
 
   return 'default';
+}
+
+function formatBillingCycle(cycle) {
+  if (!cycle) {
+    return '—';
+  }
+
+  return String(cycle)
+    .replace(/_/g, ' ')
+    .toLowerCase()
+    .replace(/\b\w/g, (char) => char.toUpperCase());
 }

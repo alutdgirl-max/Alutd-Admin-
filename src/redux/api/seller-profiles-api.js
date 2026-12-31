@@ -31,16 +31,27 @@ export const sellerProfilesApi = baseApi.injectEndpoints({
       transformResponse: (response) => response?.data?.sellerProfile ?? null,
       providesTags: (result, error, id) => [{ type: 'SellerProfile', id }],
     }),
+    getSellerProfileStats: builder.query({
+      query: () => ({
+        url: ENDPOINTS.admin.sellerProfiles.stats,
+      }),
+      transformResponse: (response) => response?.data?.stats ?? response?.data ?? null,
+      providesTags: ['SellerProfile', 'Dashboard'],
+    }),
     updateSellerProfileStatus: builder.mutation({
       query: ({ id, ...body }) => ({
         url: ENDPOINTS.admin.sellerProfiles.updateStatus(id),
         method: 'PATCH',
         body,
       }),
-      invalidatesTags: (result, error, { id }) => ['SellerProfile', { type: 'SellerProfile', id }],
+      invalidatesTags: (result, error, { id }) => ['SellerProfile', 'Dashboard', { type: 'SellerProfile', id }],
     }),
   }),
 });
 
-export const { useListSellerProfilesQuery, useGetSellerProfileQuery, useUpdateSellerProfileStatusMutation } =
-  sellerProfilesApi;
+export const {
+  useListSellerProfilesQuery,
+  useGetSellerProfileQuery,
+  useGetSellerProfileStatsQuery,
+  useUpdateSellerProfileStatusMutation,
+} = sellerProfilesApi;

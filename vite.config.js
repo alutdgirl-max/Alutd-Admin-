@@ -9,7 +9,7 @@ const PORT = 3030;
 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '');
-  const proxyTarget = env.VITE_API_PROXY_TARGET || env.VITE_SERVER_URL || 'https://api-dev.alutd.com';
+  const proxyTarget = env.VITE_API_PROXY_TARGET || env.VITE_SERVER_URL || 'https://apidev.alutd.com';
 
   return {
     plugins: [

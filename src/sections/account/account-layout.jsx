@@ -21,11 +21,6 @@ const NAV_ITEMS = [
     href: paths.dashboard.user.account,
   },
   {
-    label: 'Notifications',
-    icon: <Iconify width={24} icon="solar:bell-bing-bold" />,
-    href: `${paths.dashboard.user.account}/notifications`,
-  },
-  {
     label: 'Security',
     icon: <Iconify width={24} icon="ic:round-vpn-key" />,
     href: `${paths.dashboard.user.account}/change-password`,

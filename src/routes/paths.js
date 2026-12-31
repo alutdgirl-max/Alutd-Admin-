@@ -83,5 +83,9 @@ export const paths = {
       root: `${ROOTS.DASHBOARD}/order`,
       details: (id) => `${ROOTS.DASHBOARD}/order/${id}`,
     },
+    payout: {
+      root: `${ROOTS.DASHBOARD}/payout`,
+      sellers: `${ROOTS.DASHBOARD}/payout/sellers`,
+    },
   },
 };

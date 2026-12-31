@@ -5,47 +5,50 @@ import { zodResolver } from '@hookform/resolvers/zod';
 
 import Box from '@mui/material/Box';
 import Card from '@mui/material/Card';
+import Grid from '@mui/material/Grid';
+import Stack from '@mui/material/Stack';
 import Button from '@mui/material/Button';
 import IconButton from '@mui/material/IconButton';
 import InputAdornment from '@mui/material/InputAdornment';
+
+import { useUpdateUserPasswordMutation } from 'src/redux/api/users-api';
 
 import { toast } from 'src/components/snackbar';
 import { Iconify } from 'src/components/iconify';
 import { Form, Field } from 'src/components/hook-form';
 
+import { useAuthContext } from 'src/auth/hooks';
+import { getErrorMessage } from 'src/auth/utils/error-message';
+
 // ----------------------------------------------------------------------
 
 export const ChangePassWordSchema = z
   .object({
-    oldPassword: z
+    password: z
       .string()
       .min(1, { error: 'Password is required!' })
       .min(6, { error: 'Password must be at least 6 characters!' }),
-    newPassword: z.string().min(1, { error: 'New password is required!' }),
-    confirmNewPassword: z.string().min(1, { error: 'Confirm password is required!' }),
+    confirmPassword: z.string().min(1, { error: 'Confirm password is required!' }),
   })
-  .refine((val) => val.oldPassword !== val.newPassword, {
-    error: 'New password must be different than old password',
-    path: ['newPassword'],
-  })
-  .refine((val) => val.newPassword === val.confirmNewPassword, {
+  .refine((val) => val.password === val.confirmPassword, {
     error: 'Passwords do not match!',
-    path: ['confirmNewPassword'],
+    path: ['confirmPassword'],
   });
 
 // ----------------------------------------------------------------------
 
 export function AccountChangePassword() {
   const showPassword = useBoolean();
+  const { user } = useAuthContext();
+  const [updateUserPassword] = useUpdateUserPasswordMutation();
 
   const defaultValues = {
-    oldPassword: '',
-    newPassword: '',
-    confirmNewPassword: '',
+    password: '',
+    confirmPassword: '',
   };
 
   const methods = useForm({
-    mode: 'all',
+    mode: 'onSubmit',
     resolver: zodResolver(ChangePassWordSchema),
     defaultValues,
   });
@@ -57,92 +60,90 @@ export function AccountChangePassword() {
   } = methods;
 
   const onSubmit = handleSubmit(async (data) => {
+    if (!user?.id) {
+      toast.error('Missing user session. Please sign in again.');
+      return;
+    }
+
     try {
-      await new Promise((resolve) => setTimeout(resolve, 500));
+      await updateUserPassword({
+        id: user.id,
+        password: data.password,
+      }).unwrap();
+
       reset();
-      toast.success('Update success!');
-      console.info('DATA', data);
+      toast.success('Password updated successfully!');
     } catch (error) {
       console.error(error);
+      toast.error(getErrorMessage(error) || 'Failed to update password.');
     }
   });
 
   return (
     <Form methods={methods} onSubmit={onSubmit}>
-      <Card
-        sx={{
-          p: 3,
-          gap: 3,
-          display: 'flex',
-          flexDirection: 'column',
-        }}
-      >
-        <Field.Text
-          name="oldPassword"
-          type={showPassword.value ? 'text' : 'password'}
-          label="Old password"
-          slotProps={{
-            input: {
-              endAdornment: (
-                <InputAdornment position="end">
-                  <IconButton onClick={showPassword.onToggle} edge="end">
-                    <Iconify
-                      icon={showPassword.value ? 'solar:eye-bold' : 'solar:eye-closed-bold'}
-                    />
-                  </IconButton>
-                </InputAdornment>
-              ),
-            },
-          }}
-        />
+      <Grid container spacing={3}>
+        <Grid size={{ xs: 12, md: 12 }} sx={{ display: 'flex', justifyContent: 'flex-start' }}>
+          <Card sx={{ p: 3, width: 1, maxWidth: 480 }}>
+            <Box
+              sx={{
+                rowGap: 3,
+                display: 'grid',
+                gridTemplateColumns: '1fr',
+              }}
+            >
+              <Field.Text
+                name="password"
+                label="New password"
+                type={showPassword.value ? 'text' : 'password'}
+                slotProps={{
+                  input: {
+                    endAdornment: (
+                      <InputAdornment position="end">
+                        <IconButton onClick={showPassword.onToggle} edge="end">
+                          <Iconify
+                            icon={showPassword.value ? 'solar:eye-bold' : 'solar:eye-closed-bold'}
+                          />
+                        </IconButton>
+                      </InputAdornment>
+                    ),
+                  },
+                }}
+                helperText={
+                  <Box component="span" sx={{ gap: 0.5, display: 'flex', alignItems: 'center' }}>
+                    <Iconify icon="solar:info-circle-bold" width={16} /> Password must be minimum
+                    6+
+                  </Box>
+                }
+              />
 
-        <Field.Text
-          name="newPassword"
-          label="New password"
-          type={showPassword.value ? 'text' : 'password'}
-          slotProps={{
-            input: {
-              endAdornment: (
-                <InputAdornment position="end">
-                  <IconButton onClick={showPassword.onToggle} edge="end">
-                    <Iconify
-                      icon={showPassword.value ? 'solar:eye-bold' : 'solar:eye-closed-bold'}
-                    />
-                  </IconButton>
-                </InputAdornment>
-              ),
-            },
-          }}
-          helperText={
-            <Box component="span" sx={{ gap: 0.5, display: 'flex', alignItems: 'center' }}>
-              <Iconify icon="solar:info-circle-bold" width={16} /> Password must be minimum 6+
+              <Field.Text
+                name="confirmPassword"
+                type={showPassword.value ? 'text' : 'password'}
+                label="Confirm new password"
+                slotProps={{
+                  input: {
+                    endAdornment: (
+                      <InputAdornment position="end">
+                        <IconButton onClick={showPassword.onToggle} edge="end">
+                          <Iconify
+                            icon={showPassword.value ? 'solar:eye-bold' : 'solar:eye-closed-bold'}
+                          />
+                        </IconButton>
+                      </InputAdornment>
+                    ),
+                  },
+                }}
+              />
             </Box>
-          }
-        />
 
-        <Field.Text
-          name="confirmNewPassword"
-          type={showPassword.value ? 'text' : 'password'}
-          label="Confirm new password"
-          slotProps={{
-            input: {
-              endAdornment: (
-                <InputAdornment position="end">
-                  <IconButton onClick={showPassword.onToggle} edge="end">
-                    <Iconify
-                      icon={showPassword.value ? 'solar:eye-bold' : 'solar:eye-closed-bold'}
-                    />
-                  </IconButton>
-                </InputAdornment>
-              ),
-            },
-          }}
-        />
-
-        <Button type="submit" variant="contained" loading={isSubmitting} sx={{ ml: 'auto' }}>
-          Save changes
-        </Button>
-      </Card>
+            <Stack sx={{ mt: 3 }}>
+              <Button type="submit" variant="contained" loading={isSubmitting} fullWidth>
+                Save changes
+              </Button>
+            </Stack>
+          </Card>
+        </Grid>
+      </Grid>
     </Form>
   );
 }

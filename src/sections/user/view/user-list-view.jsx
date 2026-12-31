@@ -15,10 +15,11 @@ import IconButton from '@mui/material/IconButton';
 import { paths } from 'src/routes/paths';
 import { RouterLink } from 'src/routes/components';
 
-import { USER_STATUS_OPTIONS } from 'src/_mock';
+import { resolveProfileImageUrl } from 'src/utils/profile-image';
+
 import { DashboardContent } from 'src/layouts/dashboard';
-import { useListUsersQuery } from 'src/redux/api/users-api';
 import { useListRolesQuery } from 'src/redux/api/access-controls-api';
+import { useListUsersQuery, useUpdateUserStatusMutation } from 'src/redux/api/users-api';
 
 import { Label } from 'src/components/label';
 import { toast } from 'src/components/snackbar';
@@ -29,7 +30,6 @@ import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
 import {
   useTable,
   emptyRows,
-  rowInPage,
   TableNoData,
   getComparator,
   TableEmptyRows,
@@ -38,13 +38,19 @@ import {
   TablePaginationCustom,
 } from 'src/components/table';
 
+import { getErrorMessage } from 'src/auth/utils/error-message';
+
 import { UserTableRow } from '../user-table-row';
 import { UserTableToolbar } from '../user-table-toolbar';
 import { UserTableFiltersResult } from '../user-table-filters-result';
 
 // ----------------------------------------------------------------------
 
-const STATUS_OPTIONS = [{ value: 'all', label: 'All' }, ...USER_STATUS_OPTIONS];
+const STATUS_OPTIONS = [
+  { value: 'all', label: 'All' },
+  { value: 'active', label: 'Active' },
+  { value: 'inactive', label: 'Inactive' },
+];
 
 const TABLE_HEAD = [
   { id: 'name', label: 'Name' },
@@ -64,6 +70,8 @@ export function UserListView({
   filterMode = 'role',
   showCompany = true,
   showRole = true,
+  showCreate = true,
+  linkName = true,
 }) {
   const table = useTable();
   const tableHead = TABLE_HEAD.filter((column) => {
@@ -75,6 +83,7 @@ export function UserListView({
   const confirmDialog = useBoolean();
 
   const [tableData, setTableData] = useState([]);
+  const [updateUserStatus] = useUpdateUserStatusMutation();
 
   const filters = useSetState({ name: '', role: [], status: 'all' });
   const { state: currentFilters, setState: updateFilters } = filters;
@@ -103,10 +112,9 @@ export function UserListView({
     pageSize: table.rowsPerPage,
     search: currentFilters.name,
     roles: roleFilterValues,
+    status: currentFilters.status,
   });
 
-  // Seed local tableData from query result so the existing client-side
-  // soft-delete handlers (setTableData) keep working.
   useEffect(() => {
     setTableData((usersData?.users ?? []).map(mapUserRow));
   }, [usersData]);
@@ -118,41 +126,57 @@ export function UserListView({
     totalPages: 0,
   };
 
+  const statusCounts = usersData?.statusCounts ?? {};
+  const statusBadgeCounts = {
+    all: statusCounts.total ?? statusCounts.all ?? pagination.totalCount ?? 0,
+    active: statusCounts.active ?? 0,
+    inactive: statusCounts.inactive ?? 0,
+  };
+
   const dataFiltered = applyFilter({
     inputData: tableData,
     comparator: getComparator(table.order, table.orderBy),
-    filters: currentFilters,
   });
 
-  const dataInPage = rowInPage(dataFiltered, table.page, table.rowsPerPage);
+  const dataInPage = dataFiltered;
 
   const canReset =
     !!currentFilters.name || currentFilters.role.length > 0 || currentFilters.status !== 'all';
 
   const notFound = (!dataFiltered.length && canReset) || !dataFiltered.length;
 
-  const handleDeleteRow = useCallback(
-    (id) => {
-      const deleteRow = tableData.filter((row) => row.id !== id);
-
-      toast.success('Delete success!');
-
-      setTableData(deleteRow);
-
-      table.onUpdatePageDeleteRow(dataInPage.length);
+  const handleToggleStatus = useCallback(
+    async (id, isActive) => {
+      try {
+        await updateUserStatus({ id, isActive }).unwrap();
+        toast.success(isActive ? 'User activated!' : 'User deactivated!');
+      } catch (error) {
+        toast.error(
+          getErrorMessage(error) || `Failed to ${isActive ? 'activate' : 'deactivate'} user.`
+        );
+      }
     },
-    [dataInPage.length, table, tableData]
+    [updateUserStatus]
   );
 
-  const handleDeleteRows = useCallback(() => {
-    const deleteRows = tableData.filter((row) => !table.selected.includes(row.id));
-
-    toast.success('Delete success!');
-
-    setTableData(deleteRows);
-
-    table.onUpdatePageDeleteRows(dataInPage.length, dataFiltered.length);
-  }, [dataFiltered.length, dataInPage.length, table, tableData]);
+  const handleDeactivateRows = useCallback(async () => {
+    try {
+      await Promise.all(
+        table.selected.map((id) => updateUserStatus({ id, isActive: false }).unwrap())
+      );
+      toast.success('Users deactivated!');
+      table.onUpdatePageDeleteRows(dataInPage.length, dataFiltered.length);
+      confirmDialog.onFalse();
+    } catch (error) {
+      toast.error(getErrorMessage(error) || 'Failed to deactivate users.');
+    }
+  }, [
+    confirmDialog,
+    dataFiltered.length,
+    dataInPage.length,
+    table,
+    updateUserStatus,
+  ]);
 
   const handleFilterStatus = useCallback(
     (event, newValue) => {
@@ -166,22 +190,15 @@ export function UserListView({
     <ConfirmDialog
       open={confirmDialog.value}
       onClose={confirmDialog.onFalse}
-      title="Delete"
+      title="Deactivate"
       content={
         <>
-          Are you sure want to delete <strong> {table.selected.length} </strong> items?
+          Are you sure want to deactivate <strong> {table.selected.length} </strong> items?
         </>
       }
       action={
-        <Button
-          variant="contained"
-          color="error"
-          onClick={() => {
-            handleDeleteRows();
-            confirmDialog.onFalse();
-          }}
-        >
-          Delete
+        <Button variant="contained" color="error" onClick={handleDeactivateRows}>
+          Deactivate
         </Button>
       }
     />
@@ -198,14 +215,16 @@ export function UserListView({
             { name: 'List' },
           ]}
           action={
-            <Button
-              component={RouterLink}
-              href={pathsConfig.new}
-              variant="contained"
-              startIcon={<Iconify icon="mingcute:add-line" />}
-            >
-              {`Add ${entityLabel.toLowerCase()}`}
-            </Button>
+            showCreate ? (
+              <Button
+                component={RouterLink}
+                href={pathsConfig.new}
+                variant="contained"
+                startIcon={<Iconify icon="mingcute:add-line" />}
+              >
+                {`Add ${entityLabel.toLowerCase()}`}
+              </Button>
+            ) : null
           }
           sx={{ mb: { xs: 3, md: 5 } }}
         />
@@ -235,14 +254,11 @@ export function UserListView({
                     }
                     color={
                       (tab.value === 'active' && 'success') ||
-                      (tab.value === 'pending' && 'warning') ||
-                      (tab.value === 'banned' && 'error') ||
+                      (tab.value === 'inactive' && 'error') ||
                       'default'
                     }
                   >
-                    {['active', 'pending', 'banned', 'rejected'].includes(tab.value)
-                      ? tableData.filter((user) => user.status === tab.value).length
-                      : tableData.length}
+                    {statusBadgeCounts[tab.value] ?? 0}
                   </Label>
                 }
               />
@@ -259,7 +275,7 @@ export function UserListView({
           {canReset && (
             <UserTableFiltersResult
               filters={filters}
-              totalResults={dataFiltered.length}
+              totalResults={pagination.totalCount}
               onResetPage={table.onResetPage}
               sx={{ p: 2.5, pt: 0 }}
             />
@@ -277,9 +293,9 @@ export function UserListView({
                 )
               }
               action={
-                <Tooltip title="Delete">
+                <Tooltip title="Deactivate">
                   <IconButton color="primary" onClick={confirmDialog.onTrue}>
-                    <Iconify icon="solar:trash-bin-trash-bold" />
+                    <Iconify icon="solar:forbidden-circle-bold" />
                   </IconButton>
                 </Tooltip>
               }
@@ -303,27 +319,23 @@ export function UserListView({
                 />
 
                 <TableBody>
-                  {dataFiltered
-                    .slice(
-                      table.page * table.rowsPerPage,
-                      table.page * table.rowsPerPage + table.rowsPerPage
-                    )
-                    .map((row) => (
-                      <UserTableRow
-                        key={row.id}
-                        row={row}
-                        selected={table.selected.includes(row.id)}
-                        onSelectRow={() => table.onSelectRow(row.id)}
-                        onDeleteRow={() => handleDeleteRow(row.id)}
-                        editHref={pathsConfig.edit(row.id)}
-                        showCompany={showCompany}
-                        showRole={showRole}
-                      />
-                    ))}
+                  {dataFiltered.map((row) => (
+                    <UserTableRow
+                      key={row.id}
+                      row={row}
+                      selected={table.selected.includes(row.id)}
+                      onSelectRow={() => table.onSelectRow(row.id)}
+                      onToggleStatus={(isActive) => handleToggleStatus(row.id, isActive)}
+                      editHref={pathsConfig.edit(row.id)}
+                      showCompany={showCompany}
+                      showRole={showRole}
+                      linkName={linkName}
+                    />
+                  ))}
 
                   <TableEmptyRows
                     height={table.dense ? 56 : 56 + 20}
-                    emptyRows={emptyRows(table.page, table.rowsPerPage, dataFiltered.length)}
+                    emptyRows={emptyRows(0, table.rowsPerPage, dataFiltered.length)}
                   />
 
                   <TableNoData notFound={notFound} />
@@ -334,11 +346,9 @@ export function UserListView({
 
           <TablePaginationCustom
             page={table.page}
-            dense={table.dense}
             count={pagination.totalCount}
             rowsPerPage={table.rowsPerPage}
             onPageChange={table.onChangePage}
-            onChangeDense={table.onChangeDense}
             onRowsPerPageChange={table.onChangeRowsPerPage}
           />
         </Card>
@@ -382,14 +392,18 @@ function mapUserRow(user) {
     company: '-',
     roles: roles.length ? roles.map((item) => item.name) : [primaryRole],
     role: roles.length ? roles.map((item) => item.name).join(', ') : primaryRole,
-    status: user.emailVerifiedAt ? 'active' : 'pending',
-    avatarUrl: '',
+    status:
+      typeof user.isActive === 'boolean'
+        ? user.isActive
+          ? 'active'
+          : 'inactive'
+        : (user.status ?? 'active'),
+    isActive: typeof user.isActive === 'boolean' ? user.isActive : user.status !== 'inactive',
+    avatarUrl: resolveProfileImageUrl(user),
   };
 }
 
-function applyFilter({ inputData, comparator, filters }) {
-  const { name, status, role } = filters;
-
+function applyFilter({ inputData, comparator }) {
   const stabilizedThis = inputData.map((el, index) => [el, index]);
 
   stabilizedThis.sort((a, b) => {
@@ -398,21 +412,5 @@ function applyFilter({ inputData, comparator, filters }) {
     return a[1] - b[1];
   });
 
-  inputData = stabilizedThis.map((el) => el[0]);
-
-  if (name) {
-    inputData = inputData.filter((user) => user.name.toLowerCase().includes(name.toLowerCase()));
-  }
-
-  if (status !== 'all') {
-    inputData = inputData.filter((user) => user.status === status);
-  }
-
-  if (role.length) {
-    inputData = inputData.filter((user) =>
-      Array.isArray(user.roles) && user.roles.some((userRole) => role.includes(userRole))
-    );
-  }
-
-  return inputData;
+  return stabilizedThis.map((el) => el[0]);
 }

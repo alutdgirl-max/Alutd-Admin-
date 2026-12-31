@@ -16,7 +16,7 @@ import { DashboardContent } from 'src/layouts/dashboard';
 import { SeoIllustration } from 'src/assets/illustrations';
 import { useGetOrderStatsQuery } from 'src/redux/api/orders-api';
 import { useGetProductStatsQuery } from 'src/redux/api/products-api';
-import { useGetSellerDashboardStatsQuery } from 'src/redux/api/dashboard-api';
+import { useGetSellerProfileStatsQuery } from 'src/redux/api/seller-profiles-api';
 
 import { Iconify } from 'src/components/iconify';
 
@@ -32,7 +32,7 @@ export function OverviewAppView() {
 
   const { data: productStats } = useGetProductStatsQuery();
   const { data: orderStats } = useGetOrderStatsQuery();
-  const { data: sellerStats } = useGetSellerDashboardStatsQuery();
+  const { data: sellerStats } = useGetSellerProfileStatsQuery();
 
   const productTotal = productStats?.total ?? 0;
   const orderTotal = orderStats?.total ?? 0;
@@ -360,7 +360,7 @@ function getStatusColor(status, theme) {
     return palette.success.main;
   }
 
-  if (['submitted', 'underreview', 'pendingpayment', 'pending', 'draft', 'processing'].includes(value)) {
+  if (['submitted', 'underreview', 'pendingpayment', 'pending', 'draft', 'processing', 'dispatchinprogress'].includes(value)) {
     return palette.warning.main;
   }
 

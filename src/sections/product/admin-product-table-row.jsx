@@ -1,4 +1,4 @@
-import { usePopover } from 'minimal-shared/hooks';
+import { useBoolean, usePopover } from 'minimal-shared/hooks';
 
 import Box from '@mui/material/Box';
 import Link from '@mui/material/Link';
@@ -21,9 +21,12 @@ import { Label } from 'src/components/label';
 import { Iconify } from 'src/components/iconify';
 import { CustomPopover } from 'src/components/custom-popover';
 
+import { ProductStatusDialog } from './product-status-dialog';
+
 // ----------------------------------------------------------------------
 
 export function ProductTableRow({ row }) {
+  const statusDialog = useBoolean();
   const menuActions = usePopover();
   const detailsHref = paths.dashboard.product.details(row.id);
 
@@ -35,10 +38,22 @@ export function ProductTableRow({ row }) {
       slotProps={{ arrow: { placement: 'right-top' } }}
     >
       <MenuList>
-        <MenuItem component={RouterLink} href={detailsHref} onClick={menuActions.onClose}>
-          <Iconify icon="solar:eye-bold" />
-          View
+        <MenuItem
+          onClick={() => {
+            statusDialog.onTrue();
+            menuActions.onClose();
+          }}
+        >
+          <Iconify icon="solar:restart-bold" />
+          Update status
         </MenuItem>
+
+        <li>
+          <MenuItem component={RouterLink} href={detailsHref} onClick={() => menuActions.onClose()}>
+            <Iconify icon="solar:eye-bold" />
+            View
+          </MenuItem>
+        </li>
       </MenuList>
     </CustomPopover>
   );
@@ -48,7 +63,12 @@ export function ProductTableRow({ row }) {
       <TableRow hover tabIndex={-1}>
         <TableCell>
           <Box sx={{ gap: 2, display: 'flex', alignItems: 'center' }}>
-            <Avatar alt={row.title} src={row.coverUrl} variant="rounded" sx={{ width: 48, height: 48 }} />
+            <Avatar
+              alt={row.title}
+              src={row.coverUrl}
+              variant="rounded"
+              sx={{ width: 48, height: 48 }}
+            />
 
             <Stack sx={{ typography: 'body2', flex: '1 1 auto', alignItems: 'flex-start' }}>
               <Link component={RouterLink} href={detailsHref} color="inherit">
@@ -95,7 +115,7 @@ export function ProductTableRow({ row }) {
 
         <TableCell>
           <Label variant="soft" color={getProductStatusColor(row.status)}>
-            {row.status || '—'}
+            {formatProductStatus(row.status)}
           </Label>
         </TableCell>
 
@@ -107,24 +127,44 @@ export function ProductTableRow({ row }) {
       </TableRow>
 
       {renderMenuActions()}
+
+      <ProductStatusDialog
+        open={statusDialog.value}
+        onClose={statusDialog.onFalse}
+        productId={row.id}
+        currentStatus={row.status}
+        productTitle={row.title}
+      />
     </>
   );
 }
 
 // ----------------------------------------------------------------------
 
+function formatProductStatus(status) {
+  if (!status || status === '—') {
+    return '—';
+  }
+
+  if (status === 'underReview') {
+    return 'Under Review';
+  }
+
+  return status.charAt(0).toUpperCase() + status.slice(1);
+}
+
 function getProductStatusColor(status) {
   const value = String(status || '').toLowerCase();
 
-  if (['active', 'approved', 'published', 'sold'].includes(value)) {
+  if (['published', 'sold'].includes(value)) {
     return 'success';
   }
 
-  if (['pending', 'draft', 'underreview', 'submitted'].includes(value)) {
+  if (['underreview', 'submitted', 'draft'].includes(value)) {
     return 'warning';
   }
 
-  if (['rejected', 'suspended', 'inactive', 'archived'].includes(value)) {
+  if (['rejected', 'archived'].includes(value)) {
     return 'error';
   }
 

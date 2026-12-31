@@ -13,9 +13,8 @@ const ICONS = {
   order: icon('ic-order'),
   folder: icon('ic-folder'),
   product: icon('ic-product'),
-  ecommerce: icon('ic-ecommerce'),
-  analytics: icon('ic-analytics'),
   dashboard: icon('ic-dashboard'),
+  banking: icon('ic-banking'),
 };
 
 // ----------------------------------------------------------------------
@@ -41,11 +40,7 @@ export const navData = [
    */
   {
     subheader: 'Overview',
-    items: [
-      { title: 'App', path: paths.dashboard.root, icon: ICONS.dashboard },
-      { title: 'Ecommerce', path: paths.dashboard.general.ecommerce, icon: ICONS.ecommerce },
-      { title: 'Analytics', path: paths.dashboard.general.analytics, icon: ICONS.analytics },
-    ],
+    items: [{ title: 'Dashboard', path: paths.dashboard.root, icon: ICONS.dashboard }],
   },
   /**
    * Management
@@ -57,19 +52,13 @@ export const navData = [
         title: 'User',
         path: paths.dashboard.user.root,
         icon: ICONS.user,
-        children: [
-          { title: 'List', path: paths.dashboard.user.list },
-          { title: 'Account', path: paths.dashboard.user.account, deepMatch: true },
-        ],
+       // children: [{ title: 'List', path: paths.dashboard.user.list }],
       },
       {
         title: 'Buyers',
         path: paths.dashboard.buyers.root,
         icon: ICONS.user,
-        children: [
-          { title: 'List', path: paths.dashboard.buyers.list },
-          { title: 'Account', path: paths.dashboard.buyers.account, deepMatch: true },
-        ],
+        //children: [{ title: 'List', path: paths.dashboard.buyers.list }],
       },
       {
         title: 'Sellers',
@@ -81,7 +70,6 @@ export const navData = [
             title: 'Profile change requests',
             path: paths.dashboard.sellers.profileChangeRequests.list,
           },
-          { title: 'Account', path: paths.dashboard.sellers.account, deepMatch: true },
         ],
       },
       {
@@ -104,6 +92,15 @@ export const navData = [
         title: 'Order',
         path: paths.dashboard.order.root,
         icon: ICONS.order,
+      },
+      {
+        title: 'Payout',
+        path: paths.dashboard.payout.root,
+        icon: ICONS.banking,
+        children: [
+          { title: 'Dashboard', path: paths.dashboard.payout.root },
+          { title: 'Seller payouts', path: paths.dashboard.payout.sellers },
+        ],
       },
     ],
   },

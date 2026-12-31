@@ -1,6 +1,7 @@
 import * as z from 'zod';
+import { useForm } from 'react-hook-form';
+import { useBoolean } from 'minimal-shared/hooks';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useForm, Controller } from 'react-hook-form';
 import { isValidPhoneNumber } from 'react-phone-number-input/input';
 
 import Box from '@mui/material/Box';
@@ -8,226 +9,204 @@ import Card from '@mui/material/Card';
 import Grid from '@mui/material/Grid';
 import Stack from '@mui/material/Stack';
 import Button from '@mui/material/Button';
-import Switch from '@mui/material/Switch';
-import Typography from '@mui/material/Typography';
-import FormControlLabel from '@mui/material/FormControlLabel';
+import IconButton from '@mui/material/IconButton';
+import InputAdornment from '@mui/material/InputAdornment';
 
 import { paths } from 'src/routes/paths';
-import { useRouter } from 'src/routes/hooks';
+import { useRouter, usePathname } from 'src/routes/hooks';
 
-import { fData } from 'src/utils/format-number';
+import {
+  useCreateUserMutation,
+  useUpdateUserMutation,
+  useUpdateUserStatusMutation,
+} from 'src/redux/api/users-api';
 
-import { Label } from 'src/components/label';
 import { toast } from 'src/components/snackbar';
+import { Iconify } from 'src/components/iconify';
 import { Form, Field, schemaUtils } from 'src/components/hook-form';
+
+import { getErrorMessage } from 'src/auth/utils/error-message';
 
 // ----------------------------------------------------------------------
 
 export const UserCreateSchema = z.object({
-  avatarUrl: schemaUtils.file({ error: 'Avatar is required!' }),
-  name: z.string().min(1, { error: 'Name is required!' }),
+  fullName: z.string().min(1, { error: 'Name is required!' }),
   email: schemaUtils.email(),
-  phoneNumber: schemaUtils.phoneNumber({ isValid: isValidPhoneNumber }),
-  country: schemaUtils.nullableInput(z.string().min(1, { error: 'Country is required!' }), {
-    error: 'Country is required!',
-  }),
-  address: z.string().min(1, { error: 'Address is required!' }),
-  company: z.string().min(1, { error: 'Company is required!' }),
-  state: z.string().min(1, { error: 'State is required!' }),
-  city: z.string().min(1, { error: 'City is required!' }),
-  role: z.string().min(1, { error: 'Role is required!' }),
-  zipCode: z.string().min(1, { error: 'Zip code is required!' }),
-  // Not required
-  status: z.string(),
-  isVerified: z.boolean(),
+  password: z
+    .string()
+    .min(1, { error: 'Password is required!' })
+    .min(6, { error: 'Password must be at least 6 characters!' }),
+  phoneNumber: z
+    .string()
+    .nullable()
+    .optional()
+    .refine((value) => !value || isValidPhoneNumber(value), {
+      error: 'Invalid phone number!',
+    }),
 });
+
+const UserEditSchema = z.object({
+  fullName: z.string().min(1, { error: 'Name is required!' }),
+  email: schemaUtils.email(),
+  phoneNumber: z
+    .string()
+    .nullable()
+    .optional()
+    .refine((value) => !value || isValidPhoneNumber(value), {
+      error: 'Invalid phone number!',
+    }),
+});
+
+const USER_CREATE_DEFAULT_VALUES = {
+  fullName: '',
+  email: '',
+  password: '',
+  phoneNumber: '',
+};
+
+const USER_EDIT_DEFAULT_VALUES = {
+  fullName: '',
+  email: '',
+  phoneNumber: '',
+};
 
 // ----------------------------------------------------------------------
 
 export function UserCreateEditForm({ currentUser }) {
   const router = useRouter();
+  const pathname = usePathname();
+  const showPassword = useBoolean();
+  const [createUser] = useCreateUserMutation();
+  const [updateUser] = useUpdateUserMutation();
+  const [updateUserStatus] = useUpdateUserStatusMutation();
 
-  const defaultValues = {
-    status: '',
-    avatarUrl: null,
-    isVerified: true,
-    name: '',
-    email: '',
-    phoneNumber: '',
-    country: '',
-    state: '',
-    city: '',
-    address: '',
-    zipCode: '',
-    company: '',
-    role: '',
-  };
+  const isUserCreate = !currentUser && pathname === paths.dashboard.user.new;
+  const isUserEdit = Boolean(currentUser?.id);
+
+  const defaultValues = isUserCreate ? USER_CREATE_DEFAULT_VALUES : USER_EDIT_DEFAULT_VALUES;
 
   const methods = useForm({
     mode: 'onSubmit',
-    resolver: zodResolver(UserCreateSchema),
+    resolver: zodResolver(isUserCreate ? UserCreateSchema : UserEditSchema),
     defaultValues,
-    values: currentUser,
+    ...(isUserEdit
+      ? {
+          values: {
+            fullName: currentUser.fullName ?? currentUser.name ?? '',
+            email: currentUser.email ?? '',
+            phoneNumber:
+              currentUser.phoneNumber && currentUser.phoneNumber !== '-'
+                ? currentUser.phoneNumber
+                : '',
+          },
+        }
+      : {}),
   });
 
   const {
-    reset,
-    watch,
-    control,
     handleSubmit,
     formState: { isSubmitting },
   } = methods;
 
-  const values = watch();
-
   const onSubmit = handleSubmit(async (data) => {
     try {
-      await new Promise((resolve) => setTimeout(resolve, 500));
-      reset();
-      toast.success(currentUser ? 'Update success!' : 'Create success!');
-      router.push(paths.dashboard.user.list);
-      console.info('DATA', data);
+      if (isUserCreate) {
+        await createUser({
+          fullName: data.fullName,
+          email: data.email,
+          password: data.password,
+          ...(data.phoneNumber ? { phoneNumber: data.phoneNumber } : {}),
+        }).unwrap();
+
+        toast.success('Create success!');
+        router.push(paths.dashboard.user.list);
+        return;
+      }
+
+      if (isUserEdit) {
+        await updateUser({
+          id: currentUser.id,
+          fullName: data.fullName,
+          email: data.email,
+          ...(data.phoneNumber ? { phoneNumber: data.phoneNumber } : { phoneNumber: null }),
+        }).unwrap();
+
+        toast.success('Update success!');
+        router.push(paths.dashboard.user.list);
+      }
     } catch (error) {
       console.error(error);
+      toast.error(
+        error?.status === 409
+          ? 'This email is already in use.'
+          : getErrorMessage(error) || (isUserEdit ? 'Failed to update user.' : 'Failed to create user.')
+      );
     }
   });
+
+  const handleDeactivate = async () => {
+    try {
+      await updateUserStatus({ id: currentUser.id, isActive: false }).unwrap();
+      toast.success('User deactivated!');
+      router.push(paths.dashboard.user.list);
+    } catch (error) {
+      toast.error(getErrorMessage(error) || 'Failed to deactivate user.');
+    }
+  };
 
   return (
     <Form methods={methods} onSubmit={onSubmit}>
       <Grid container spacing={3}>
-        <Grid size={{ xs: 12, md: 4 }}>
-          <Card sx={{ pt: 10, pb: 5, px: 3 }}>
-            {currentUser && (
-              <Label
-                color={
-                  (values.status === 'active' && 'success') ||
-                  (values.status === 'banned' && 'error') ||
-                  'warning'
-                }
-                sx={{ position: 'absolute', top: 24, right: 24 }}
-              >
-                {values.status}
-              </Label>
-            )}
-
-            <Box sx={{ mb: 5 }}>
-              <Field.UploadAvatar
-                name="avatarUrl"
-                maxSize={3145728}
-                helperText={
-                  <Typography
-                    variant="caption"
-                    sx={{
-                      mt: 3,
-                      mx: 'auto',
-                      display: 'block',
-                      textAlign: 'center',
-                      color: 'text.disabled',
-                    }}
-                  >
-                    Allowed *.jpeg, *.jpg, *.png, *.gif
-                    <br /> max size of {fData(3145728)}
-                  </Typography>
-                }
-              />
-            </Box>
-
-            {currentUser && (
-              <FormControlLabel
-                labelPlacement="start"
-                control={
-                  <Controller
-                    name="status"
-                    control={control}
-                    render={({ field }) => (
-                      <Switch
-                        {...field}
-                        checked={field.value !== 'active'}
-                        onChange={(event) =>
-                          field.onChange(event.target.checked ? 'banned' : 'active')
-                        }
-                      />
-                    )}
-                  />
-                }
-                label={
-                  <>
-                    <Typography variant="subtitle2" sx={{ mb: 0.5 }}>
-                      Banned
-                    </Typography>
-                    <Typography variant="body2" sx={{ color: 'text.secondary' }}>
-                      Apply disable account
-                    </Typography>
-                  </>
-                }
-                sx={{
-                  mx: 0,
-                  mb: 3,
-                  width: 1,
-                  justifyContent: 'space-between',
-                }}
-              />
-            )}
-
-            <Field.Switch
-              name="isVerified"
-              labelPlacement="start"
-              label={
-                <>
-                  <Typography variant="subtitle2" sx={{ mb: 0.5 }}>
-                    Email verified
-                  </Typography>
-                  <Typography variant="body2" sx={{ color: 'text.secondary' }}>
-                    Disabling this will automatically send the user a verification email
-                  </Typography>
-                </>
-              }
-              sx={{ mx: 0, width: 1, justifyContent: 'space-between' }}
-            />
-
-            {currentUser && (
-              <Stack sx={{ mt: 3, alignItems: 'center', justifyContent: 'center' }}>
-                <Button variant="soft" color="error">
-                  Delete user
-                </Button>
-              </Stack>
-            )}
-          </Card>
-        </Grid>
-
-        <Grid size={{ xs: 12, md: 8 }}>
-          <Card sx={{ p: 3 }}>
+        <Grid size={{ xs: 12, md: 12 }} sx={{ display: 'flex', justifyContent: 'flex-start' }}>
+          <Card sx={{ p: 3, width: 1, maxWidth: 480 }}>
             <Box
               sx={{
                 rowGap: 3,
-                columnGap: 2,
                 display: 'grid',
-                gridTemplateColumns: { xs: 'repeat(1, 1fr)', sm: 'repeat(2, 1fr)' },
+                gridTemplateColumns: '1fr',
               }}
             >
-              <Field.Text name="name" label="Full name" />
+              <Field.Text name="fullName" label="Full name" />
               <Field.Text name="email" label="Email address" />
-              <Field.Phone name="phoneNumber" label="Phone number" defaultCountry="US" />
-
-              <Field.CountrySelect
-                fullWidth
-                name="country"
-                label="Country"
-                placeholder="Choose a country"
+              {isUserCreate && (
+                <Field.Text
+                  name="password"
+                  label="Password"
+                  placeholder="6+ characters"
+                  type={showPassword.value ? 'text' : 'password'}
+                  slotProps={{
+                    inputLabel: { shrink: true },
+                    input: {
+                      endAdornment: (
+                        <InputAdornment position="end">
+                          <IconButton onClick={showPassword.onToggle} edge="end">
+                            <Iconify
+                              icon={showPassword.value ? 'solar:eye-bold' : 'solar:eye-closed-bold'}
+                            />
+                          </IconButton>
+                        </InputAdornment>
+                      ),
+                    },
+                  }}
+                />
+              )}
+              <Field.Phone
+                name="phoneNumber"
+                label="Phone number (optional)"
+                defaultCountry="US"
               />
-
-              <Field.Text name="state" label="State/region" />
-              <Field.Text name="city" label="City" />
-              <Field.Text name="address" label="Address" />
-              <Field.Text name="zipCode" label="Zip/code" />
-              <Field.Text name="company" label="Company" />
-              <Field.Text name="role" label="Role" />
             </Box>
 
-            <Stack sx={{ mt: 3, alignItems: 'flex-end' }}>
-              <Button type="submit" variant="contained" loading={isSubmitting}>
-                {!currentUser ? 'Create user' : 'Save changes'}
+            <Stack sx={{ mt: 3, gap: 1.5 }}>
+              <Button type="submit" variant="contained" loading={isSubmitting} fullWidth>
+                {isUserCreate ? 'Create user' : 'Save changes'}
               </Button>
+
+              {isUserEdit && currentUser?.isActive !== false && currentUser?.status !== 'inactive' && (
+                <Button variant="soft" color="error" fullWidth onClick={handleDeactivate}>
+                  Deactivate user
+                </Button>
+              )}
             </Stack>
           </Card>
         </Grid>

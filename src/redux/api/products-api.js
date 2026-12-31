@@ -50,7 +50,20 @@ export const productsApi = baseApi.injectEndpoints({
       transformResponse: (response) => response?.data?.stats ?? response?.data ?? null,
       providesTags: ['Product'],
     }),
+    updateProductStatus: builder.mutation({
+      query: ({ id, ...body }) => ({
+        url: ENDPOINTS.admin.products.updateStatus(id),
+        method: 'PATCH',
+        body,
+      }),
+      invalidatesTags: (result, error, { id }) => ['Product', { type: 'Product', id }],
+    }),
   }),
 });
 
-export const { useListProductsQuery, useGetProductQuery, useGetProductStatsQuery } = productsApi;
+export const {
+  useListProductsQuery,
+  useGetProductQuery,
+  useGetProductStatsQuery,
+  useUpdateProductStatusMutation,
+} = productsApi;

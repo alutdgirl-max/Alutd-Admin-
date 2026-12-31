@@ -11,7 +11,12 @@ export default function Page() {
     <>
       <title>{metadata.title}</title>
 
-      <UserListView />
+      <UserListView
+        fixedRoles={['admin']}
+        showCompany={false}
+        showRole={false}
+        filterMode="search"
+      />
     </>
   );
 }

@@ -55,6 +55,11 @@ export const ENDPOINTS = {
     },
     users: {
       list: '/api/admin/users',
+      create: '/api/admin/users',
+      get: (id) => `/api/admin/users/${id}`,
+      update: (id) => `/api/admin/users/${id}`,
+      updateStatus: (id) => `/api/admin/users/${id}/status`,
+      updatePassword: (id) => `/api/admin/users/${id}/password`,
     },
     accessControls: {
       roles: '/api/admin/access-controls/roles',
@@ -64,6 +69,7 @@ export const ENDPOINTS = {
     },
     sellerProfiles: {
       list: '/api/admin/seller-profiles',
+      stats: '/api/admin/seller-profiles/stats',
       get: (id) => `/api/admin/seller-profiles/${id}`,
       updateStatus: (id) => `/api/admin/seller-profiles/${id}/status`,
     },
@@ -76,14 +82,29 @@ export const ENDPOINTS = {
       list: '/api/admin/products',
       stats: '/api/admin/products/stats',
       get: (id) => `/api/admin/products/${id}`,
+      updateStatus: (id) => `/api/admin/products/${id}/status`,
     },
     orders: {
       list: '/api/admin/orders',
       stats: '/api/admin/orders/stats',
       get: (id) => `/api/admin/orders/${id}`,
+      updateStatus: (id) => `/api/admin/orders/${id}/status`,
+    },
+    notifications: {
+      list: '/api/admin/notifications',
+      count: '/api/admin/notifications/count',
+      read: (id) => `/api/admin/notifications/${id}/read`,
+      readAll: '/api/admin/notifications/read-all',
+      clearAll: '/api/admin/notifications',
     },
     dashboard: {
       sellerStats: '/api/admin/dashboard/seller-stats',
+    },
+    payouts: {
+      list: '/api/admin/payouts',
+      run: '/api/admin/payouts/run',
+      orderItemsRun: '/api/admin/payouts/order-items/run',
+      pendingFailed: '/api/admin/payouts/pending-failed',
     },
   },
   auth: {

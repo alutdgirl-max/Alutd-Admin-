@@ -13,7 +13,10 @@ import { paths } from 'src/routes/paths';
 
 import { DashboardContent } from 'src/layouts/dashboard';
 import { useGetSellerStatusesQuery } from 'src/redux/api/configurations-api';
-import { useListSellerProfilesQuery } from 'src/redux/api/seller-profiles-api';
+import {
+  useListSellerProfilesQuery,
+  useGetSellerProfileStatsQuery,
+} from 'src/redux/api/seller-profiles-api';
 
 import { Label } from 'src/components/label';
 import { Scrollbar } from 'src/components/scrollbar';
@@ -74,6 +77,8 @@ export function SellersListView() {
     status: currentFilters.status,
   });
 
+  const { data: stats } = useGetSellerProfileStatsQuery();
+
   const tableData = useMemo(
     () => (data?.sellerProfiles ?? []).map(mapSellerProfileRow),
     [data]
@@ -85,6 +90,11 @@ export function SellersListView() {
     totalCount: 0,
     totalPages: 0,
   };
+
+  const byStatus = stats?.byStatus ?? {};
+  const totalSellers =
+    stats?.total ??
+    Object.values(byStatus).reduce((sum, count) => sum + Number(count || 0), 0);
 
   const canReset = !!currentFilters.name || currentFilters.status !== 'all';
   const notFound = !isLoading && !tableData.length;
@@ -138,6 +148,7 @@ export function SellersListView() {
         >
           {statusOptions.map((tab) => {
             const isActive = tab.value === currentFilters.status;
+            const count = tab.value === 'all' ? totalSellers : (byStatus[tab.value] ?? 0);
 
             return (
               <Tab
@@ -146,11 +157,12 @@ export function SellersListView() {
                 value={tab.value}
                 label={tab.label}
                 icon={
-                  isActive ? (
-                    <Label variant="filled" color={getStatusTabColor(tab.value)}>
-                      {pagination.totalCount ?? 0}
-                    </Label>
-                  ) : undefined
+                  <Label
+                    variant={isActive ? 'filled' : 'soft'}
+                    color={getStatusTabColor(tab.value)}
+                  >
+                    {count}
+                  </Label>
                 }
               />
             );
@@ -204,11 +216,9 @@ export function SellersListView() {
 
         <TablePaginationCustom
           page={table.page}
-          dense={table.dense}
           count={pagination.totalCount}
           rowsPerPage={table.rowsPerPage}
           onPageChange={table.onChangePage}
-          onChangeDense={table.onChangeDense}
           onRowsPerPageChange={table.onChangeRowsPerPage}
         />
       </Card>
@@ -221,6 +231,7 @@ export function SellersListView() {
         currentStatus={statusDialog.profile?.status}
         statuses={statuses}
       />
+
     </DashboardContent>
   );
 }

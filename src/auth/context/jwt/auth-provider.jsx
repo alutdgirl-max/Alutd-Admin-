@@ -2,12 +2,16 @@ import { useMemo } from 'react';
 
 import { useGetMeQuery } from 'src/redux/api/auth-api';
 
+import { getAdminAccessToken } from './token';
 import { AuthContext } from '../auth-context';
 
 // ----------------------------------------------------------------------
 
 export function AuthProvider({ children }) {
-  const { data: rawUser, isLoading, refetch } = useGetMeQuery();
+  const hasToken = !!getAdminAccessToken();
+  const { data: rawUser, isLoading, isFetching, refetch } = useGetMeQuery(undefined, {
+    skip: !hasToken,
+  });
 
   const memoizedValue = useMemo(() => {
     const user = rawUser
@@ -18,14 +22,16 @@ export function AuthProvider({ children }) {
         }
       : null;
 
+    const loading = hasToken && (isLoading || (isFetching && !user));
+
     return {
       user,
       checkUserSession: refetch,
-      loading: isLoading,
-      authenticated: !!user && !isLoading,
-      unauthenticated: !user && !isLoading,
+      loading,
+      authenticated: !!user && !loading,
+      unauthenticated: !user && !loading,
     };
-  }, [rawUser, isLoading, refetch]);
+  }, [rawUser, isLoading, isFetching, refetch, hasToken]);
 
   return <AuthContext value={memoizedValue}>{children}</AuthContext>;
 }

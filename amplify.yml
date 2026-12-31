@@ -1,0 +1,24 @@
+version: 1
+frontend:
+  phases:
+    preBuild:
+      commands:
+        - npm ci
+    build:
+      commands:
+        # Vite bakes env vars at build time. Set VITE_SERVER_URL in Amplify Console
+        # (Hosting → Environment variables), e.g. https://apidev.alutd.com or https://api.alutd.com
+        - |
+          if [ -z "$VITE_SERVER_URL" ]; then
+            echo "ERROR: VITE_SERVER_URL is not set in Amplify environment variables."
+            exit 1
+          fi
+        - echo "VITE_SERVER_URL=$VITE_SERVER_URL" >> .env.production
+        - npm run build
+  artifacts:
+    baseDirectory: dist
+    files:
+      - '**/*'
+  cache:
+    paths:
+      - node_modules/**/*

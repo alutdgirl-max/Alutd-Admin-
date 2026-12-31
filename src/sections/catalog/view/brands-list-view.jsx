@@ -302,11 +302,9 @@ export function BrandsListView() {
 
         <TablePaginationCustom
           page={table.page}
-          dense={table.dense}
           count={pagination.totalCount}
           rowsPerPage={table.rowsPerPage}
           onPageChange={table.onChangePage}
-          onChangeDense={table.onChangeDense}
           onRowsPerPageChange={table.onChangeRowsPerPage}
         />
       </Card>

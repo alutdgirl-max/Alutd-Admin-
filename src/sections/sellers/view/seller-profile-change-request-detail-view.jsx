@@ -32,9 +32,9 @@ import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
 import { SellerProfileChangeRequestStatusDialog } from 'src/sections/sellers/seller-profile-change-request-status-dialog';
 import {
   getChangeRequestSellerInfo,
-  getChangeRequestFieldChanges,
   getChangeRequestStatusColor,
   getChangeRequestStatusLabel,
+  getChangeRequestFieldChanges,
 } from 'src/sections/sellers/seller-profile-change-request-utils';
 
 // ----------------------------------------------------------------------
